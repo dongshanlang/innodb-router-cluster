@@ -1,0 +1,142 @@
+
+services:
+  mysql-node1:
+    image: mysql:8.0.36
+    container_name: mysql-mgr-node1
+    hostname: mysql-mgr-node1
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      TZ: Asia/Shanghai
+    volumes:
+      - ./node1/data:/var/lib/mysql
+      - ./node1/my.cnf:/etc/mysql/my.cnf
+    ports:
+      - "33061:3306"
+    networks:
+      - mgr-net
+    command: bash -c "chmod 644 /etc/mysql/my.cnf && exec docker-entrypoint.sh mysqld"
+    restart: unless-stopped
+
+  mysql-node2:
+    image: mysql:8.0.36
+    container_name: mysql-mgr-node2
+    hostname: mysql-mgr-node2
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      TZ: Asia/Shanghai
+    volumes:
+      - ./node2/data:/var/lib/mysql
+      - ./node2/my.cnf:/etc/mysql/my.cnf
+    ports:
+      - "33062:3306"
+    networks:
+      - mgr-net
+    command: bash -c "chmod 644 /etc/mysql/my.cnf && exec docker-entrypoint.sh mysqld"
+    restart: unless-stopped
+
+  mysql-node3:
+    image: mysql:8.0.36
+    container_name: mysql-mgr-node3
+    hostname: mysql-mgr-node3
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      TZ: Asia/Shanghai
+    volumes:
+      - ./node3/data:/var/lib/mysql
+      - ./node3/my.cnf:/etc/mysql/my.cnf
+    ports:
+      - "33063:3306"
+    networks:
+      - mgr-net
+    command: bash -c "chmod 644 /etc/mysql/my.cnf && exec docker-entrypoint.sh mysqld"
+    restart: unless-stopped
+
+  mysql-router:
+    image: mysql/mysql-router:8.0
+    container_name: mysql-router
+    privileged: true
+    # 核心修复1：临时用 root 用户启动，完成初始化后切换回 mysqlrouter
+    user: root
+    depends_on:
+      - mysql-node1
+      - mysql-node2
+      - mysql-node3
+    ports:
+      - "6446:6446"   # 读写端口
+      - "6447:6447"   # 只读端口
+    networks:
+      - mgr-net
+    # 核心修复2：挂载本地目录，避免容器内权限问题
+    volumes:
+      - ./mysql-router:/etc/mysqlrouter
+    # 核心修复3：优化启动命令，自动赋权+初始化+运行
+    command: >
+      bash -c "
+      chown -R mysqlrouter:mysqlrouter /etc/mysqlrouter &&
+      mysqlrouter --bootstrap root:123456@mysql-mgr-node1:3306 --user=mysqlrouter &&
+      exec mysqlrouter --user=mysqlrouter -c /etc/mysqlrouter/mysqlrouter.conf
+      "
+    restart: unless-stopped
+  mysql-router2:
+    image: mysql/mysql-router:8.0
+    container_name: mysql-router2
+    privileged: true
+    # 核心修复1：临时用 root 用户启动，完成初始化后切换回 mysqlrouter
+    user: root
+    depends_on:
+      - mysql-node1
+      - mysql-node2
+      - mysql-node3
+    ports:
+      - "6448:6446"   # 读写端口
+      - "6449:6447"   # 只读端口
+    networks:
+      - mgr-net
+    # 核心修复2：挂载本地目录，避免容器内权限问题
+    volumes:
+      - ./mysql-router2:/etc/mysqlrouter
+    # 核心修复3：优化启动命令，自动赋权+初始化+运行
+    command: >
+      bash -c "
+      chown -R mysqlrouter:mysqlrouter /etc/mysqlrouter &&
+      mysqlrouter --bootstrap root:123456@mysql-mgr-node1:3306 --user=mysqlrouter &&
+      exec mysqlrouter --user=mysqlrouter -c /etc/mysqlrouter/mysqlrouter.conf
+      "
+    restart: unless-stopped
+  mysql-router3:
+    image: mysql/mysql-router:8.0
+    container_name: mysql-router3
+    privileged: true
+    # 核心修复1：临时用 root 用户启动，完成初始化后切换回 mysqlrouter
+    user: root
+    depends_on:
+      - mysql-node1
+      - mysql-node2
+      - mysql-node3
+    ports:
+      - "6444:6446"   # 读写端口
+      - "6445:6447"   # 只读端口
+    networks:
+      - mgr-net
+    # 核心修复2：挂载本地目录，避免容器内权限问题
+    volumes:
+      - ./mysql-router3:/etc/mysqlrouter
+    # 核心修复3：优化启动命令，自动赋权+初始化+运行
+    command: >
+      bash -c "
+      chown -R mysqlrouter:mysqlrouter /etc/mysqlrouter &&
+      mysqlrouter --bootstrap root:123456@mysql-mgr-node2:3306 --user=mysqlrouter &&
+      exec mysqlrouter --user=mysqlrouter -c /etc/mysqlrouter/mysqlrouter.conf
+      "
+    restart: unless-stopped
+  # 集群管理 Shell
+  mysql-shell:
+    image: houning/mysql-shell:8.0.14
+    container_name: mysql-shell
+    networks:
+      - mgr-net
+    command: sleep infinity
+    restart: unless-stopped
+networks:
+  mgr-net:
+    driver: bridge

@@ -1,0 +1,12 @@
+output/*
+cover.out
+
+deploy/dist.tar.gz
+
+.idea/
+./internal/kia/myeasylog.log
+./internal/ksa/myeasylog.log
+./internal/kma/myeasylog.log
+./internal/common/myeasylog.log
+myeasylog.log
+.vscode/
